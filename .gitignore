@@ -1,0 +1,10 @@
+/target/
+**/target/
+Cargo.lock
+.env
+.env.*
+*.wasm
+.DS_Store
+node_modules/
+dist/
+.next/

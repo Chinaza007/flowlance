@@ -2,11 +2,11 @@
 
 > **Modular payment infrastructure for the Stellar ecosystem** — recurring payments, split billing, and payment links powered by Soroban smart contracts.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Built on Stellar](https://img.shields.io/badge/Built%20on-Stellar-7B2FBE)](https://stellar.org)
-[![Soroban](https://img.shields.io/badge/Smart%20Contracts-Soroban-FF6B35)](https://soroban.stellar.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6)](https://typescriptlang.org)
-[![Rust](https://img.shields.io/badge/Rust-1.75+-orange)](https://rustup.rs)
+[License: MIT](LICENSE)
+[Built on Stellar](https://stellar.org)
+[Soroban](https://soroban.stellar.org)
+[TypeScript](https://typescriptlang.org)
+[Rust](https://rustup.rs)
 
 ---
 
@@ -67,6 +67,7 @@ flowlance/
 ## Features
 
 ### 🔁 Recurring Payments
+
 Create on-chain subscriptions where USDC is automatically transferred on a defined schedule (weekly, monthly, etc.). Built with Soroban smart contracts — no centralized cron job required.
 
 ```typescript
@@ -83,6 +84,7 @@ const subscription = await client.recurring.create({
 ```
 
 ### ✂️ Split Payments
+
 Define a list of recipients with percentage or fixed-amount splits. A single transaction distributes funds across all parties atomically.
 
 ```typescript
@@ -98,6 +100,7 @@ const split = await client.split.create({
 ```
 
 ### 🔗 Payment Links
+
 Generate a shareable URL (or QR code) that pre-fills a Stellar payment. Perfect for invoices, donations, or checkout flows.
 
 ```typescript
@@ -167,15 +170,17 @@ npm run dev
 
 ### `FlowlanceClient`
 
-| Method | Description |
-|---|---|
-| `recurring.create(params)` | Create a new recurring payment |
-| `recurring.cancel(id)` | Cancel an active subscription |
-| `recurring.list(address)` | List all subscriptions for an address |
-| `split.create(params)` | Create a split payment |
-| `split.execute(id)` | Execute a pending split |
-| `paymentLink.create(params)` | Generate a payment link |
-| `paymentLink.resolve(linkId)` | Fetch payment link details |
+
+| Method                        | Description                           |
+| ----------------------------- | ------------------------------------- |
+| `recurring.create(params)`    | Create a new recurring payment        |
+| `recurring.cancel(id)`        | Cancel an active subscription         |
+| `recurring.list(address)`     | List all subscriptions for an address |
+| `split.create(params)`        | Create a split payment                |
+| `split.execute(id)`           | Execute a pending split               |
+| `paymentLink.create(params)`  | Generate a payment link               |
+| `paymentLink.resolve(linkId)` | Fetch payment link details            |
+
 
 Full SDK documentation: [docs/sdk.md](docs/sdk.md)
 
@@ -185,11 +190,13 @@ Full SDK documentation: [docs/sdk.md](docs/sdk.md)
 
 All contracts are written in Rust and deployed on Stellar's **Soroban** smart contract platform.
 
-| Contract | Description | Status |
-|---|---|---|
-| `recurring` | Manages subscriptions and scheduled transfers | 🚧 In progress |
-| `split` | Handles multi-recipient atomic splits | 🚧 In progress |
-| `payment-link` | Stores and validates payment link metadata | 🚧 In progress |
+
+| Contract       | Description                                   | Status        |
+| -------------- | --------------------------------------------- | ------------- |
+| `recurring`    | Manages subscriptions and scheduled transfers | ✅ Implemented |
+| `split`        | Handles multi-recipient atomic splits         | ✅ Implemented |
+| `payment-link` | Stores and validates payment link metadata    | ✅ Implemented |
+
 
 ---
 
@@ -219,16 +226,16 @@ Look for issues tagged `good first issue` — these are scoped, well-documented 
 
 ## Roadmap
 
-- [x] Project scaffold & repo setup
-- [ ] `RecurringPayment` Soroban contract
-- [ ] `SplitPayment` Soroban contract
-- [ ] `PaymentLink` Soroban contract
-- [ ] TypeScript SDK v0.1
-- [ ] Next.js dashboard v0.1
-- [ ] Stellar Testnet deployment scripts
-- [ ] SDK npm package publish
-- [ ] Mainnet deployment
-- [ ] Audit
+- Project scaffold & repo setup
+- `RecurringPayment` Soroban contract
+- `SplitPayment` Soroban contract
+- `PaymentLink` Soroban contract
+- TypeScript SDK v0.1
+- Next.js dashboard v0.1
+- Stellar Testnet deployment scripts
+- SDK npm package publish
+- Mainnet deployment
+- Audit
 
 ---
 
@@ -236,10 +243,12 @@ Look for issues tagged `good first issue` — these are scoped, well-documented 
 
 Flowlance uses **USDC** on the Stellar network as the primary payment token. Testnet deployments use Stellar's Friendbot for funding.
 
-| Network | Status |
-|---|---|
-| Stellar Testnet | ✅ Supported |
+
+| Network         | Status         |
+| --------------- | -------------- |
+| Stellar Testnet | ✅ Supported    |
 | Stellar Mainnet | 🔜 Coming soon |
+
 
 ---
 
@@ -255,3 +264,4 @@ MIT © [Your Name] — see [LICENSE](LICENSE) for details.
 - 🔧 [Soroban Smart Contracts](https://soroban.stellar.org)
 - 💧 [Drips Wave Program](https://www.drips.network/wave/stellar)
 - 💬 [Discord](https://discord.gg/drips)
+
