@@ -40,6 +40,8 @@ const { id } = await flowlance.paymentLink.create({
 await flowlance.paymentLink.pay(id);
 ```
 
+Anyone can create a link, with any token contract. A malicious token could try to use the payer's signature to take their other tokens, so `pay` checks what would be signed and throws `UnsafePayment` if it's more than the payment itself. If you call the contract without this SDK, make the same check. Before asking someone to pay, also check that `token` is one you recognize, because anyone can make a token called "USDC".
+
 ## Split payments
 
 ```typescript

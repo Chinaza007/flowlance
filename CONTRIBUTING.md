@@ -16,7 +16,7 @@ You need [Rust](https://rustup.rs/) 1.84 or newer, with the Soroban build target
 rustup target add wasm32v1-none
 ```
 
-The SDK needs Node.js 22.12 or newer. On Windows, also install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++**.
+The SDK and dashboard need Node.js 22.12 or newer. On Windows, also install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++**.
 
 ## Before you open a PR
 
@@ -35,6 +35,15 @@ For the SDK, run these from `sdk/`:
 npm ci
 npm run typecheck
 npm test
+```
+
+For the dashboard, run these from `dashboard/`:
+
+```bash
+npm ci --prefix ../sdk
+npm ci
+npm run typecheck
+npm run build
 ```
 
 - Contract changes need tests, including the failure paths: bad input, wrong signer, wrong state.

@@ -1,3 +1,4 @@
+import type { xdr } from "@stellar/stellar-sdk";
 import { Client, Spec } from "@stellar/stellar-sdk/contract";
 import type {
   AssembledTransaction,
@@ -58,9 +59,15 @@ export class Contract {
     return unwrap<T>(tx.result);
   }
 
-  async write<T>(method: string, args: Record<string, unknown>): Promise<TxResult & { value: T }> {
+  /** Send a transaction. `checkAuth` can throw to stop it before it is signed. */
+  async write<T>(
+    method: string,
+    args: Record<string, unknown>,
+    checkAuth?: (auth: xdr.SorobanAuthorizationEntry[]) => void,
+  ): Promise<TxResult & { value: T }> {
     this.signer;
     const tx = await this.#simulate(method, args);
+    checkAuth?.(tx.simulationData.result.auth);
     const sent = await tx.signAndSend();
     const hash = sent.sendTransactionResponse!.hash;
     if (sent.getTransactionResponse?.status !== Api.GetTransactionStatus.SUCCESS) {
