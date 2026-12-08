@@ -1,9 +1,15 @@
 #![no_std]
 
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, Address, BytesN, Env, String};
+use soroban_sdk::{
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Env, String,
+};
 
-/// Base URL path segment used by the SDK: `https://pay.flowlance.xyz/l/{id}`.
-pub const LINK_PATH_PREFIX: &str = "l";
+/// Longest memo accepted, in bytes.
+pub const MAX_MEMO_LEN: u32 = 128;
+
+const DAY_IN_LEDGERS: u32 = 17_280;
+const TTL_THRESHOLD: u32 = 30 * DAY_IN_LEDGERS;
+const TTL_EXTEND_TO: u32 = 120 * DAY_IN_LEDGERS;
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -13,39 +19,31 @@ pub enum DataKey {
 }
 
 #[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
 pub enum LinkStatus {
     Active = 0,
-    Used = 1,
+    Paid = 1,
+    /// Never stored: derived from `expires_at` when a link is read.
     Expired = 2,
+    Cancelled = 3,
 }
 
-/// Payment link metadata stored on-chain.
+/// A one-time payment request.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PaymentLink {
     pub id: u64,
     pub creator: Address,
     pub recipient: Address,
+    /// Token contract the link must be paid in.
+    pub token: Address,
+    /// Amount due, in the token's smallest unit.
     pub amount: i128,
     pub memo: String,
-    /// Unix timestamp after which the link is invalid; `0` means no expiry.
+    /// Ledger timestamp from which the link is invalid; `0` means no expiry.
     pub expires_at: u64,
     pub status: LinkStatus,
-}
-
-/// Resolved link view returned to SDK consumers.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct PaymentLinkView {
-    pub id: u64,
-    pub recipient: Address,
-    pub amount: i128,
-    pub memo: String,
-    pub expires_at: u64,
-    pub status: LinkStatus,
-    /// Hex-encoded link id for URL construction (`https://pay.flowlance.xyz/l/{link_id_hex}`).
-    pub link_id_hex: BytesN<16>,
 }
 
 #[contracterror]
@@ -54,9 +52,37 @@ pub struct PaymentLinkView {
 pub enum Error {
     InvalidAmount = 1,
     NotFound = 2,
-    AlreadyUsed = 3,
+    AlreadyPaid = 3,
     Expired = 4,
-    Unauthorized = 5,
+    InvalidExpiry = 5,
+    Cancelled = 6,
+    MemoTooLong = 7,
+}
+
+#[contractevent]
+pub struct LinkCreated {
+    #[topic]
+    pub creator: Address,
+    #[topic]
+    pub recipient: Address,
+    pub id: u64,
+}
+
+#[contractevent]
+pub struct LinkPaid {
+    #[topic]
+    pub payer: Address,
+    #[topic]
+    pub recipient: Address,
+    pub id: u64,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct LinkCancelled {
+    #[topic]
+    pub creator: Address,
+    pub id: u64,
 }
 
 #[contract]
@@ -69,6 +95,7 @@ impl PaymentLinkContract {
         env: Env,
         creator: Address,
         recipient: Address,
+        token: Address,
         amount: i128,
         memo: String,
         expires_at: u64,
@@ -78,78 +105,112 @@ impl PaymentLinkContract {
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
+        if memo.len() > MAX_MEMO_LEN {
+            return Err(Error::MemoTooLong);
+        }
+        if expires_at != 0 && expires_at <= env.ledger().timestamp() {
+            return Err(Error::InvalidExpiry);
+        }
 
         let id = next_id(&env);
-        let link = PaymentLink {
-            id,
-            creator: creator.clone(),
+        save(
+            &env,
+            &PaymentLink {
+                id,
+                creator: creator.clone(),
+                recipient: recipient.clone(),
+                token,
+                amount,
+                memo,
+                expires_at,
+                status: LinkStatus::Active,
+            },
+        );
+
+        LinkCreated {
+            creator,
             recipient,
-            amount,
-            memo,
-            expires_at,
-            status: LinkStatus::Active,
-        };
-        env.storage().persistent().set(&DataKey::Link(id), &link);
+            id,
+        }
+        .publish(&env);
         Ok(id)
     }
 
-    /// Resolve link metadata. Marks expired links when `now >= expires_at`.
-    pub fn resolve(env: Env, link_id: u64, now: u64) -> Result<PaymentLinkView, Error> {
-        let mut link: PaymentLink = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Link(link_id))
-            .ok_or(Error::NotFound)?;
+    /// Pay a link: transfers its amount from `payer` to the recipient and closes it.
+    pub fn pay(env: Env, payer: Address, link_id: u64) -> Result<(), Error> {
+        payer.require_auth();
 
-        if link.status == LinkStatus::Active
-            && link.expires_at > 0
-            && now >= link.expires_at
-        {
-            link.status = LinkStatus::Expired;
-            env.storage().persistent().set(&DataKey::Link(link_id), &link);
+        let mut link = load_active(&env, link_id)?;
+        link.status = LinkStatus::Paid;
+        save(&env, &link);
+
+        token::Client::new(&env, &link.token).transfer(&payer, &link.recipient, &link.amount);
+
+        LinkPaid {
+            payer,
+            recipient: link.recipient,
+            id: link.id,
+            amount: link.amount,
         }
-
-        if link.status == LinkStatus::Used {
-            return Err(Error::AlreadyUsed);
-        }
-        if link.status == LinkStatus::Expired {
-            return Err(Error::Expired);
-        }
-
-        Ok(to_view(&env, &link))
-    }
-
-    /// Mark a link as used after payment (prevents double-spend of the link).
-    pub fn mark_used(env: Env, caller: Address, link_id: u64) -> Result<(), Error> {
-        caller.require_auth();
-
-        let mut link: PaymentLink = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Link(link_id))
-            .ok_or(Error::NotFound)?;
-
-        if link.creator != caller && link.recipient != caller {
-            return Err(Error::Unauthorized);
-        }
-        if link.status == LinkStatus::Used {
-            return Err(Error::AlreadyUsed);
-        }
-        if link.status == LinkStatus::Expired {
-            return Err(Error::Expired);
-        }
-
-        link.status = LinkStatus::Used;
-        env.storage().persistent().set(&DataKey::Link(link_id), &link);
+        .publish(&env);
         Ok(())
     }
 
-    pub fn get(env: Env, link_id: u64) -> Result<PaymentLink, Error> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Link(link_id))
-            .ok_or(Error::NotFound)
+    /// Cancel an unpaid link. Only the creator may cancel.
+    pub fn cancel(env: Env, link_id: u64) -> Result<(), Error> {
+        let mut link = load_active(&env, link_id)?;
+        link.creator.require_auth();
+        link.status = LinkStatus::Cancelled;
+        save(&env, &link);
+
+        LinkCancelled {
+            creator: link.creator,
+            id: link.id,
+        }
+        .publish(&env);
+        Ok(())
     }
+
+    /// Read a link, with its status as of the current ledger.
+    pub fn get(env: Env, link_id: u64) -> Result<PaymentLink, Error> {
+        load(&env, link_id)
+    }
+}
+
+fn load(env: &Env, id: u64) -> Result<PaymentLink, Error> {
+    let mut link: PaymentLink = env
+        .storage()
+        .persistent()
+        .get(&DataKey::Link(id))
+        .ok_or(Error::NotFound)?;
+
+    if link.status == LinkStatus::Active
+        && link.expires_at != 0
+        && env.ledger().timestamp() >= link.expires_at
+    {
+        link.status = LinkStatus::Expired;
+    }
+    Ok(link)
+}
+
+fn load_active(env: &Env, id: u64) -> Result<PaymentLink, Error> {
+    let link = load(env, id)?;
+    match link.status {
+        LinkStatus::Active => Ok(link),
+        LinkStatus::Paid => Err(Error::AlreadyPaid),
+        LinkStatus::Expired => Err(Error::Expired),
+        LinkStatus::Cancelled => Err(Error::Cancelled),
+    }
+}
+
+fn save(env: &Env, link: &PaymentLink) {
+    let key = DataKey::Link(link.id);
+    let storage = env.storage().persistent();
+    storage.set(&key, link);
+    storage.extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
 }
 
 fn next_id(env: &Env) -> u64 {
@@ -160,22 +221,5 @@ fn next_id(env: &Env) -> u64 {
     next
 }
 
-fn to_view(env: &Env, link: &PaymentLink) -> PaymentLinkView {
-    PaymentLinkView {
-        id: link.id,
-        recipient: link.recipient.clone(),
-        amount: link.amount,
-        memo: link.memo.clone(),
-        expires_at: link.expires_at,
-        status: link.status.clone(),
-        link_id_hex: id_to_bytes(env, link.id),
-    }
-}
-
-fn id_to_bytes(env: &Env, id: u64) -> BytesN<16> {
-    let mut bytes = [0u8; 16];
-    bytes[8..16].copy_from_slice(&id.to_be_bytes());
-    BytesN::from_array(env, &bytes)
-}
-
+#[cfg(test)]
 mod test;

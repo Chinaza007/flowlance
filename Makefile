@@ -1,14 +1,22 @@
-.PHONY: build test clean
+.PHONY: build test check deploy-testnet clean
 
-CONTRACTS_DIR := contracts
-TARGET := wasm32-unknown-unknown
-PROFILE := release
+CARGO := cd contracts && cargo
 
 build:
-	cd $(CONTRACTS_DIR) && cargo build --target $(TARGET) --$(PROFILE)
+	$(CARGO) build --locked --target wasm32v1-none --release
 
 test:
-	cd $(CONTRACTS_DIR) && cargo test
+	$(CARGO) test --locked
+
+# Everything CI runs.
+check:
+	$(CARGO) fmt --all --check
+	$(CARGO) clippy --locked --all-targets -- -D warnings
+	$(MAKE) test
+	$(MAKE) build
+
+deploy-testnet:
+	bash scripts/deploy-testnet.sh
 
 clean:
-	cd $(CONTRACTS_DIR) && cargo clean
+	$(CARGO) clean
