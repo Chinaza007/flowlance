@@ -1,87 +1,42 @@
-# Flowlance Soroban Contracts
+# Flowlance contracts
 
-Rust smart contracts for recurring payments, split billing, and payment links on Stellar Soroban.
+Amounts are in the token's smallest unit (USDC on Stellar has 7 decimals, so 1 USDC is `10_000_000`). Times are Unix timestamps in seconds.
 
-## Prerequisites
+## `recurring`
 
-- [Rust](https://rustup.rs/) 1.75 or newer (1.89+ recommended for Soroban SDK 25)
-- On Windows: [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **Desktop development with C++** workload (required for the MSVC linker)
-- `wasm32-unknown-unknown` target:
+| Function | Who signs | Description |
+| --- | --- | --- |
+| `create(subscriber, recipient, token, amount, interval, start_date) -> id` | subscriber | Start a subscription. A past `start_date` means now. |
+| `charge(id)` | no one | Collect a due payment. Needs a token allowance from the subscriber to this contract. |
+| `cancel(id)` | subscriber | Stop the subscription. |
+| `get(id)` | no one | Read a subscription. |
+| `is_due(id)` | no one | Whether `charge` can be called now. |
 
-```bash
-rustup target add wasm32-unknown-unknown
-```
+## `split`
 
-- [Stellar CLI](https://developers.stellar.org/docs/tools/stellar-cli) for deployment
+| Function | Who signs | Description |
+| --- | --- | --- |
+| `create(creator, recipients, mode) -> id` | creator | Register a plan for 1 to 20 recipients. |
+| `execute(id, token, total_amount)` | creator | Pay all recipients from the creator's balance. Works once per plan. |
+| `get(id)` | no one | Read a plan. |
 
-## Workspace layout
+In `Percentage` mode, shares are basis points that add up to 10,000, and the last recipient gets any rounding remainder. In `Fixed` mode, shares are amounts, and `total_amount` must equal their sum.
 
-```
-contracts/
-├── Cargo.toml          # workspace root
-├── recurring/          # subscription & scheduled transfers
-├── split/              # multi-recipient atomic splits
-└── payment-link/     # shareable payment link metadata
-```
+## `payment-link`
 
-## Build
+| Function | Who signs | Description |
+| --- | --- | --- |
+| `create(creator, recipient, token, amount, memo, expires_at) -> id` | creator | Create a link. `expires_at` of `0` means it never expires. Memos are up to 128 bytes. |
+| `pay(payer, id)` | payer | Pay the link and close it. |
+| `cancel(id)` | creator | Close an unpaid link. |
+| `get(id)` | no one | Read a link and its current status. |
 
-From the repository root:
+## Deploy to testnet
 
-```bash
-make build
-```
-
-Or from this directory:
-
-```bash
-cargo build --target wasm32-unknown-unknown --release
-```
-
-WASM artifacts:
-
-| Contract      | Path |
-|---------------|------|
-| `recurring`   | `target/wasm32-unknown-unknown/release/recurring.wasm` |
-| `split`       | `target/wasm32-unknown-unknown/release/split.wasm` |
-| `payment-link`| `target/wasm32-unknown-unknown/release/payment_link.wasm` |
-
-## Test
+You need the [Stellar CLI](https://developers.stellar.org/docs/tools/cli). From the repository root:
 
 ```bash
-make test
-# or
-cargo test
+bash scripts/deploy-testnet.sh
 ```
 
-## Deploy to Stellar Testnet
-
-Build release WASM first, then deploy each contract (replace `YOUR_SECRET_KEY` with a funded testnet key):
-
-```bash
-# RecurringPayment
-stellar contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/recurring.wasm \
-  --network testnet \
-  --source YOUR_SECRET_KEY
-
-# SplitPayment
-stellar contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/split.wasm \
-  --network testnet \
-  --source YOUR_SECRET_KEY
-
-# PaymentLink
-stellar contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/payment_link.wasm \
-  --network testnet \
-  --source YOUR_SECRET_KEY
-```
-
-Record each returned contract ID for SDK and dashboard configuration.
-
-## CI
-
-```bash
-cd contracts && cargo test && cargo build --target wasm32-unknown-unknown --release
-```
+This creates and funds a testnet identity called `flowlance-testnet` if you don't have one, deploys all three contracts, and writes their IDs to `.env`. To use an identity you already have, pass its name as an argument.
