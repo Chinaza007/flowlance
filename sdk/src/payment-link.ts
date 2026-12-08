@@ -1,3 +1,4 @@
+import { checkAuth } from "./auth.js";
 import { Contract, type Connection, type TxResult } from "./contract.js";
 import { specs } from "./specs.js";
 import { fromTimestamp, toTimestamp } from "./time.js";
@@ -56,12 +57,22 @@ export class PaymentLinks {
     return { hash, id: value };
   }
 
-  /** Pay a link from the connected account. */
+  /**
+   * Pay a link from the connected account.
+   *
+   * Fails with `UnsafePayment`, without signing, if the link's token tries to use the
+   * signature for anything but this payment.
+   */
   async pay(id: bigint): Promise<TxResult> {
-    const { hash } = await this.#contract.write<void>("pay", {
-      payer: this.#contract.signer,
-      link_id: id,
-    });
+    const contract = this.#contract.id;
+    const payer = this.#contract.signer;
+    const { token, recipient, amount } = await this.get(id);
+    const { hash } = await this.#contract.write<void>("pay", { payer, link_id: id }, (auth) =>
+      checkAuth(auth, {
+        call: { contract, method: "pay", args: [payer, id] },
+        subCall: { contract: token, method: "transfer", args: [payer, recipient, amount] },
+      }),
+    );
     return { hash };
   }
 

@@ -1,11 +1,13 @@
 import { Keypair, xdr } from "@stellar/stellar-sdk";
 import { Spec } from "@stellar/stellar-sdk/contract";
 import { describe, expect, it } from "vitest";
-import { parseSimulationError } from "../src/errors.js";
+import { checkAuth } from "../src/auth.js";
+import { FlowlanceError, parseSimulationError } from "../src/errors.js";
 import { FlowlanceClient, formatAmount, parseAmount, TESTNET } from "../src/index.js";
 import { intervalSeconds } from "../src/recurring.js";
 import { specs } from "../src/specs.js";
 import { toShares } from "../src/split.js";
+import auth from "./auth.json" with { type: "json" };
 import failures from "./failures.json" with { type: "json" };
 
 const address = Keypair.random().publicKey();
@@ -97,6 +99,62 @@ describe("errors", () => {
       code: "SimulationFailed",
       message: "boom",
     });
+  });
+});
+
+describe("payment authorization", () => {
+  // Captured from testnet: an honest link, and one whose fake token takes the payer's XLM.
+  const entry = ({ auth: [first] }: { auth: string[] }) =>
+    xdr.SorobanAuthorizationEntry.fromXdr(first!, "base64");
+  const check = (
+    entries: xdr.SorobanAuthorizationEntry[],
+    link: { id: string; token: string; amount: string },
+    changes: { recipient?: string; amount?: bigint; payer?: string } = {},
+  ) => {
+    const { contract } = auth;
+    const { payer, recipient, amount } = { ...auth, amount: BigInt(link.amount), ...changes };
+    return () =>
+      checkAuth(entries, {
+        call: { contract, method: "pay", args: [payer, BigInt(link.id)] },
+        subCall: { contract: link.token, method: "transfer", args: [payer, recipient, amount] },
+      });
+  };
+  const { honest, malicious } = auth;
+
+  it("allows an honest payment", () => {
+    expect(check([entry(honest)], honest)).not.toThrow();
+  });
+
+  it("refuses a token that moves something else", () => {
+    expect(check([entry(malicious)], malicious)).toThrow("may be malicious");
+  });
+
+  it("refuses a transfer that doesn't match the link", () => {
+    expect(check([entry(honest)], honest, { amount: 1n })).toThrow(FlowlanceError);
+    expect(check([entry(honest)], honest, { recipient: address })).toThrow(FlowlanceError);
+    expect(check([entry(honest)], honest, { payer: address })).toThrow(FlowlanceError);
+  });
+
+  it("refuses anything beyond the one transfer", () => {
+    const { credentials, rootInvocation: root } = entry(honest);
+    const [transfer] = root.subInvocations;
+    const withCalls = (subInvocations: xdr.SorobanAuthorizedInvocation[]) =>
+      new xdr.SorobanAuthorizationEntry({
+        credentials,
+        rootInvocation: new xdr.SorobanAuthorizedInvocation({
+          function: root.function,
+          subInvocations,
+        }),
+      });
+    const nested = new xdr.SorobanAuthorizedInvocation({
+      function: transfer!.function,
+      subInvocations: [transfer!],
+    });
+
+    expect(check([withCalls([transfer!])], honest)).not.toThrow();
+    expect(check([withCalls([transfer!, transfer!])], honest)).toThrow(FlowlanceError);
+    expect(check([withCalls([nested])], honest)).toThrow(FlowlanceError);
+    expect(check([entry(honest), entry(honest)], honest)).toThrow(FlowlanceError);
   });
 });
 
