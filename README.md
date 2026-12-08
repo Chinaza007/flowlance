@@ -13,7 +13,19 @@ Open-source payment contracts for [Stellar](https://stellar.org): subscriptions,
 
 They work with any Stellar token contract, including USDC.
 
-> **Status:** early development. The contracts are tested but **unaudited**, so don't use them with real funds. The TypeScript SDK and dashboard are not built yet.
+> **Status:** early development. The contracts and [TypeScript SDK](sdk) work on testnet, but are **unaudited**, so don't use them with real funds. The dashboard is not built yet.
+
+```typescript
+const { id } = await flowlance.split.create({
+  mode: "percentage",
+  recipients: [
+    { address: alice, percent: 60 },
+    { address: bob, percent: 40 },
+  ],
+});
+
+await flowlance.split.execute(id, { token, totalAmount: parseAmount("1000") });
+```
 
 ## Who it's for
 
@@ -31,7 +43,17 @@ Contracts can't wake themselves up, so someone has to submit a transaction when 
 
 Missed periods are skipped, not billed later. The subscriber can `cancel` at any time.
 
-## Quick start
+## Live on testnet
+
+| Contract | ID |
+| --- | --- |
+| `recurring` | [`CA5ZXVCV5TBP32YJEHNH6WIMAOZAA6S6IMTAAPKWUDWKQZAWQQMAYUPE`](https://stellar.expert/explorer/testnet/contract/CA5ZXVCV5TBP32YJEHNH6WIMAOZAA6S6IMTAAPKWUDWKQZAWQQMAYUPE) |
+| `split` | [`CDX2GC4YJG6KZWJNUTXA6FDFADXJ6IGSX7IXZOCCF6OGAQPFQ4JTUDTQ`](https://stellar.expert/explorer/testnet/contract/CDX2GC4YJG6KZWJNUTXA6FDFADXJ6IGSX7IXZOCCF6OGAQPFQ4JTUDTQ) |
+| `payment-link` | [`CB3F372SVXJW2CPD7R2ED3KK5YETFO4LHJF3KB7OHUHUN2K7HVU36FVJ`](https://stellar.expert/explorer/testnet/contract/CB3F372SVXJW2CPD7R2ED3KK5YETFO4LHJF3KB7OHUHUN2K7HVU36FVJ) |
+
+The [SDK guide](sdk/README.md) shows how to use them from TypeScript.
+
+## Build the contracts
 
 You need [Rust](https://rustup.rs/) 1.84 or newer.
 
@@ -48,8 +70,9 @@ To deploy to testnet or see each contract's functions, read the [contracts guide
 ## Roadmap
 
 - [x] `recurring`, `split`, and `payment-link` contracts
-- [ ] Testnet deployment ([#10](https://github.com/Chinaza007/flowlance/issues/10))
-- [ ] TypeScript SDK ([#5](https://github.com/Chinaza007/flowlance/issues/5), [#6](https://github.com/Chinaza007/flowlance/issues/6), [#7](https://github.com/Chinaza007/flowlance/issues/7), [#8](https://github.com/Chinaza007/flowlance/issues/8))
+- [x] Testnet deployment
+- [x] TypeScript SDK
+- [ ] Publish the SDK to npm
 - [ ] Next.js dashboard ([#9](https://github.com/Chinaza007/flowlance/issues/9))
 - [ ] Security audit, then mainnet
 
