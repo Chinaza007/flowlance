@@ -16,17 +16,25 @@ You need [Rust](https://rustup.rs/) 1.84 or newer, with the Soroban build target
 rustup target add wasm32v1-none
 ```
 
-On Windows, also install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++**.
+The SDK needs Node.js 22.12 or newer. On Windows, also install the [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++**.
 
 ## Before you open a PR
 
-Run `make check`, which runs what CI runs. Without `make`, run these from `contracts/`:
+For contracts, run `make check`. Without `make`, run these from `contracts/`:
 
 ```bash
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo build --locked --target wasm32v1-none --release
+```
+
+For the SDK, run these from `sdk/`:
+
+```bash
+npm ci
+npm run typecheck
+npm test
 ```
 
 - Contract changes need tests, including the failure paths: bad input, wrong signer, wrong state.
