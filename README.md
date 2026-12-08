@@ -1,6 +1,6 @@
 # Flowlance
 
-[![Contracts](https://github.com/Chinaza007/flowlance/actions/workflows/contracts.yml/badge.svg)](https://github.com/Chinaza007/flowlance/actions/workflows/contracts.yml)
+[![Contracts](https://github.com/flowlancenaija/flowlance/actions/workflows/contracts.yml/badge.svg)](https://github.com/flowlancenaija/flowlance/actions/workflows/contracts.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Open-source payment contracts for [Stellar](https://stellar.org): subscriptions, split payments, and payment links that apps can use instead of writing and securing their own.
@@ -58,7 +58,7 @@ The [SDK guide](sdk/README.md) shows how to use them from TypeScript.
 You need [Rust](https://rustup.rs/) 1.84 or newer.
 
 ```bash
-git clone https://github.com/Chinaza007/flowlance.git
+git clone https://github.com/flowlancenaija/flowlance.git
 cd flowlance/contracts
 rustup target add wasm32v1-none
 cargo test
@@ -73,12 +73,12 @@ To deploy to testnet or see each contract's functions, read the [contracts guide
 - [x] Testnet deployment
 - [x] TypeScript SDK
 - [ ] Publish the SDK to npm
-- [ ] Next.js dashboard ([#9](https://github.com/Chinaza007/flowlance/issues/9))
+- [ ] Next.js dashboard ([#9](https://github.com/flowlancenaija/flowlance/issues/9))
 - [ ] Security audit, then mainnet
 
 ## Contributing
 
-Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [open issues](https://github.com/Chinaza007/flowlance/issues).
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and the [open issues](https://github.com/flowlancenaija/flowlance/issues).
 
 ## License
 
