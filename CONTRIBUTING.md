@@ -2,7 +2,7 @@
 
 ## Picking up an issue
 
-1. Choose an [open issue](https://github.com/Chinaza007/flowlance/issues) and comment with how you plan to approach it.
+1. Choose an [open issue](https://github.com/flowlancenaija/flowlance/issues) and comment with how you plan to approach it.
 2. Wait until a maintainer assigns it to you before you start.
 3. Fork the repo, work on a branch, and open a PR with `Closes #<issue>` in the description.
 
