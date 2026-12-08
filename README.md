@@ -13,7 +13,7 @@ Open-source payment contracts for [Stellar](https://stellar.org): subscriptions,
 
 They work with any Stellar token contract, including USDC.
 
-> **Status:** early development. The contracts and [TypeScript SDK](sdk) work on testnet, but are **unaudited**, so don't use them with real funds. The dashboard is not built yet.
+> **Status:** early development. The contracts, [TypeScript SDK](sdk) and [dashboard](dashboard) work on testnet, but are **unaudited**, so don't use them with real funds. The dashboard covers payment links so far.
 
 ```typescript
 const { id } = await flowlance.split.create({
@@ -51,7 +51,7 @@ Missed periods are skipped, not billed later. The subscriber can `cancel` at any
 | `split` | [`CDX2GC4YJG6KZWJNUTXA6FDFADXJ6IGSX7IXZOCCF6OGAQPFQ4JTUDTQ`](https://stellar.expert/explorer/testnet/contract/CDX2GC4YJG6KZWJNUTXA6FDFADXJ6IGSX7IXZOCCF6OGAQPFQ4JTUDTQ) |
 | `payment-link` | [`CB3F372SVXJW2CPD7R2ED3KK5YETFO4LHJF3KB7OHUHUN2K7HVU36FVJ`](https://stellar.expert/explorer/testnet/contract/CB3F372SVXJW2CPD7R2ED3KK5YETFO4LHJF3KB7OHUHUN2K7HVU36FVJ) |
 
-The [SDK guide](sdk/README.md) shows how to use them from TypeScript.
+The [SDK guide](sdk/README.md) shows how to use them from TypeScript. To try payment links in your browser, run the [dashboard](dashboard/README.md).
 
 ## Build the contracts
 
@@ -73,7 +73,8 @@ To deploy to testnet or see each contract's functions, read the [contracts guide
 - [x] Testnet deployment
 - [x] TypeScript SDK
 - [ ] Publish the SDK to npm
-- [ ] Next.js dashboard ([#9](https://github.com/flowlancenaija/flowlance/issues/9))
+- [x] Dashboard: payment links
+- [ ] Dashboard: subscriptions and splits
 - [ ] Security audit, then mainnet
 
 ## Contributing
